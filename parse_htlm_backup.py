@@ -17,46 +17,6 @@ class TelegramParser:
             print(f"Error loading file: {e}")
             return False
     
-    def analyze_structure(self):
-        """Quick analysis to understand the HTML structure including polls"""
-        if not self.soup:
-            print("Please load the file first")
-            return
-        
-        print("=== HTML STRUCTURE ANALYSIS ===")
-        
-        # Find all classes used
-        all_classes = set()
-        for element in self.soup.find_all(class_=True):
-            all_classes.update(element.get('class', []))
-        
-        print("Found classes:", sorted(all_classes))
-        
-        # Check for poll-related classes
-        poll_classes = [cls for cls in all_classes if 'poll' in cls.lower()]
-        if poll_classes:
-            print(f"Poll-related classes found: {poll_classes}")
-        
-        # Count message-like elements
-        message_candidates = []
-        for cls in all_classes:
-            if 'message' in cls or 'msg' in cls or 'chat' in cls:
-                elements = self.soup.find_all(class_=cls)
-                message_candidates.append((cls, len(elements)))
-        
-        print("Message candidates:", message_candidates)
-        
-        # Analyze poll structure
-        print("\n=== POLL STRUCTURE ANALYSIS ===")
-        poll_elements = self.soup.select('[class*="poll"], [class*="Poll"]')
-        print(f"Found {len(poll_elements)} potential poll elements")
-        
-        for i, poll in enumerate(poll_elements[:3]):  # Show first 3 polls
-            print(f"Poll element {i+1}:")
-            print(f"  Classes: {poll.get('class')}")
-            print(f"  HTML snippet: {str(poll)[:200]}...")
-            print("---")
-    
     def parse_messages(self):
         if not self.soup:
             return []
@@ -392,32 +352,9 @@ def analyze_polls_in_detail(html_file):
 if __name__ == "__main__":
     parser = TelegramParser('./ChatExport_2025-09-17/messages.html')
     if parser.load_and_parse():
-        # First, analyze the structure to understand poll format
-        parser.analyze_structure()
-        
-        # Optional: detailed poll analysis
-        # analyze_polls_in_detail('telegram_backup.html')
         
         messages = parser.parse_messages()
         
-        # Find messages with polls
-        poll_messages = [msg for msg in messages if msg['poll']]
-        print(f"\nFound {len(poll_messages)} messages containing polls")
-        
-        # Show poll examples
-        for i, msg in enumerate(poll_messages[:3]):
-            print(f"\nPoll example {i+1}:")
-            print(f"From: {msg['sender']}")
-            print(f"Question: {msg['poll']['question']}")
-            print("Options:")
-            for opt in msg['poll']['options']:
-                checkmark = " ✓" if opt.get('is_correct') else ""
-                percent = f" ({opt['percentage']}%)" if opt['percentage'] else ""
-                print(f"  - {opt['text']}{percent}{checkmark}")
-            if msg['poll']['total_voters']:
-                print(f"Total voters: {msg['poll']['total_voters']}")
-        
-        # Save to JSON
         with open('parsed_messages.json', 'w', encoding='utf-8') as f:
             json.dump(messages, f, ensure_ascii=False, indent=2)
         
