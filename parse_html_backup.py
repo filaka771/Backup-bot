@@ -1,3 +1,5 @@
+import sys
+import os.path
 from bs4 import BeautifulSoup
 import json
 from datetime import datetime
@@ -23,7 +25,6 @@ class TelegramParser:
         
         messages = []
         
-        # Try different possible message container selectors
         possible_selectors = [
             '.message',
             '.msg',
@@ -53,7 +54,6 @@ class TelegramParser:
         return messages
     
     def parse_single_message(self, element):
-        # Check if this message contains a poll
         poll_data = self._extract_poll_info(element)
         
         message_data = {
@@ -80,7 +80,6 @@ class TelegramParser:
     def _extract_media(self, element):
         media = []
 
-        # Find all elements with href or src attributes
         media_elements = element.find_all(['a', 'img', 'video', 'audio'], 
                                         href=True) + element.find_all(['img', 'video', 'audio'], 
                                                                       src=True)
@@ -90,13 +89,10 @@ class TelegramParser:
             if not url:
                 continue
 
-            # Parse the URL to get the path
             media_type = None
             name = elem.get_text().strip() or elem.get('title', '') or elem.get('alt', '')
 
-            # Extract the directory path from URL
             if '/' in url:
-                # Get the first directory name
                 path_parts = url.split('/')
                 for i, part in enumerate(path_parts):
                     if part in ['photos', 'files', 'voice_messages', 'video_files', 
@@ -108,7 +104,6 @@ class TelegramParser:
             else:
                 folder = None
 
-            # Map folder to media type
             folder_to_type = {
                 'photos': 'photo',
                 'files': 'document',
@@ -121,11 +116,10 @@ class TelegramParser:
 
             if folder in folder_to_type:
                 media_type = folder_to_type[folder]
-                # Special handling for images folder - check if it's a GIF
+
                 if folder == 'images' and url.lower().endswith('.gif'):
                     media_type = 'animation'
             else:
-                # Fallback to file extension detection
                 if url.lower().endswith(('.mp3', '.wav', '.ogg', '.m4a')):
                     media_type = 'audio'
                 elif url.lower().endswith('.gif'):
@@ -237,7 +231,6 @@ class TelegramParser:
             'correct_option': None
         }
         
-        # Extract poll question
         question_selectors = ['.poll_question', '.poll_title', '.question', '[class*="question"]']
         for selector in question_selectors:
             question_elem = poll_element.select_one(selector)
@@ -245,7 +238,6 @@ class TelegramParser:
                 poll_data['question'] = question_elem.get_text().strip()
                 break
         
-        # Extract poll options
         option_selectors = [
             '.poll_option', '.option', '.answer', 
             '.poll_answer', '[class*="option"]', '[class*="answer"]'
@@ -257,21 +249,17 @@ class TelegramParser:
                 for option_elem in option_elems:
                     option_text = option_elem.get_text().strip()
                     
-                    # Try to extract percentage and voter count
                     percentage = None
                     voters = None
                     
-                    # Look for percentage patterns like "75%", "75 %", "(75%)"
                     percentage_match = re.search(r'(\d+)%', option_text)
                     if percentage_match:
                         percentage = int(percentage_match.group(1))
                     
-                    # Look for voter count patterns
                     voters_match = re.search(r'(\d+)\s*(?:голос|vote|voter)', option_text, re.IGNORECASE)
                     if voters_match:
                         voters = int(voters_match.group(1))
                     
-                    # Clean the option text by removing metrics
                     clean_text = re.sub(r'\(\d+%\)|\d+%|\d+\s*(?:голос|vote)', '', option_text).strip()
                     
                     option_data = {
@@ -281,7 +269,6 @@ class TelegramParser:
                         'is_correct': False
                     }
                     
-                    # Check if this is the correct answer (for quizzes)
                     if 'correct' in option_elem.get('class', []) or 'right' in option_elem.get('class', []):
                         option_data['is_correct'] = True
                         poll_data['is_quiz'] = True
@@ -289,19 +276,17 @@ class TelegramParser:
                     poll_data['options'].append(option_data)
                 break
         
-        # Extract total voters
         total_selectors = ['.poll_total', '.total_voters', '.voters_total', '[class*="total"]']
         for selector in total_selectors:
             total_elem = poll_element.select_one(selector)
             if total_elem:
                 total_text = total_elem.get_text().strip()
-                # Extract number from text like "Total voters: 123" or "123 voters"
+
                 numbers = re.findall(r'\d+', total_text)
                 if numbers:
                     poll_data['total_voters'] = int(numbers[0])
                 break
         
-        # If no options were found with specific selectors, try a broader approach
         if not poll_data['options']:
             self._fallback_poll_parsing(poll_element, poll_data)
         
@@ -309,13 +294,12 @@ class TelegramParser:
     
     def _fallback_poll_parsing(self, poll_element, poll_data):
         """Fallback method for parsing polls with unusual structure"""
-        # Look for list items or divs that might be options
         potential_options = poll_element.select('li, div, p')
         
         for option in potential_options:
             option_text = option.get_text().strip()
             if option_text and len(option_text) > 2:  # Basic filter
-                # Skip if it looks like metadata (numbers, percentages, etc.)
+
                 if not re.search(r'^\d+%$|^\d+\s*votes?$|total|всего', option_text, re.IGNORECASE):
                     poll_data['options'].append({
                         'text': option_text,
@@ -324,7 +308,6 @@ class TelegramParser:
                         'is_correct': False
                     })
 
-# Additional utility function to analyze polls specifically
 def analyze_polls_in_detail(html_file):
     """Detailed analysis of poll structure"""
     with open(html_file, 'r', encoding='utf-8') as f:
@@ -332,7 +315,6 @@ def analyze_polls_in_detail(html_file):
     
     print("=== DETAILED POLL ANALYSIS ===")
     
-    # Find all elements that might be polls
     poll_candidates = soup.select('[class*="poll"], [class*="Poll"]')
     print(f"Found {len(poll_candidates)} poll candidate elements")
     
@@ -341,21 +323,29 @@ def analyze_polls_in_detail(html_file):
         print(f"Classes: {poll.get('class')}")
         print("HTML structure:")
         
-        # Show the hierarchy
         for child in poll.children:
-            if child.name:  # Only named elements
+            if child.name:
                 print(f"  {child.name}: classes={child.get('class')}, text='{child.get_text()[:50]}...'")
         
         print("---")
 
-# Usage example
 if __name__ == "__main__":
-    parser = TelegramParser('./ChatExport_2025-09-17/messages.html')
+    html_file_name = sys.argv[1]
+    json_file_name = sys.argv[2]
+
+    if not os.path.isfile(html_file_name):
+        print(f"File {html_file_name} not found!")
+        abort();
+
+    if not json_file_name.endswith(".json"):
+        json_file_name = json_file_name + ".json"
+
+    parser = TelegramParser(html_file_name)
     if parser.load_and_parse():
-        
+
         messages = parser.parse_messages()
-        
-        with open('parsed_messages.json', 'w', encoding='utf-8') as f:
+
+        with open(json_file_name, 'w', encoding='utf-8') as f:
             json.dump(messages, f, ensure_ascii=False, indent=2)
-        
+
         print(f"\nParsed {len(messages)} messages total")
