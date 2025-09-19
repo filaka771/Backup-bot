@@ -5,7 +5,7 @@ import asyncio
 from telegram import Update
 from telegram.ext import Application, CommandHandler, CallbackContext
 
-from config import TOKEN, TOPIC_ID, JSON_BACKUP, HTML_BACKUP_FOLDER
+from config import TOKEN, TOPIC_ID, JSON_BACKUP, SENDING_DELAY ,HTML_BACKUP_FOLDER
 
 logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
@@ -124,7 +124,7 @@ class BackupBot:
 
             for i, message_data in enumerate(self.parsed_messages):
                 try:
-                    await asyncio.sleep(3)  # Add a delay to avoid hitting Telegram's rate limits
+                    await asyncio.sleep(SENDING_DELAY)  # Add a delay to avoid hitting Telegram's rate limits
 
                     await self.send_complete_message(update, context, message_data, i)
 
